@@ -149,6 +149,14 @@
           error: `У программы "${p.id}" отсутствует строковый title.`,
         };
       }
+      for (const field of ["program_manager", "lead_methodologist"]) {
+        if (p[field] !== undefined && typeof p[field] !== "string") {
+          return {
+            valid: false,
+            error: `У программы "${p.title}" поле ${field} должно быть строкой.`,
+          };
+        }
+      }
       if (!Array.isArray(p.materials)) {
         return {
           valid: false,
@@ -272,12 +280,24 @@
   }
 
   function setData(newData, revision = null, available = false) {
-    state.data = newData;
+    state.data = normalizeCatalogData(newData);
     state.catalogRevision = revision;
     state.catalogAvailable = available;
     state.tfidfIndex = null;
     renderFacetControls();
     renderMain();
+  }
+
+  function normalizeCatalogData(data) {
+    if (!data || !Array.isArray(data.programs)) return data;
+    return {
+      ...data,
+      programs: data.programs.map((program) => ({
+        ...program,
+        program_manager: typeof program.program_manager === "string" ? program.program_manager : "",
+        lead_methodologist: typeof program.lead_methodologist === "string" ? program.lead_methodologist : "",
+      })),
+    };
   }
 
   async function loadStaticData() {
@@ -519,6 +539,8 @@
         title: row.title,
         group_id: row.group_id || "",
         target_audience: row.target_audience || "",
+        program_manager: row.program_manager || "",
+        lead_methodologist: row.lead_methodologist || "",
         format: row.format || "",
         duration: {},
         tags: {
@@ -565,6 +587,11 @@
       }
       if (!p.title || typeof p.title !== "string" || !p.title.trim()) {
         return { valid: false, error: `У программы "${p.id}" отсутствует название` };
+      }
+      for (const field of ["program_manager", "lead_methodologist"]) {
+        if (p[field] !== undefined && typeof p[field] !== "string") {
+          return { valid: false, error: `У программы "${p.id}" поле ${field} должно быть строкой` };
+        }
       }
       if (ids.has(p.id)) {
         return { valid: false, error: `Повторяющийся id программы: "${p.id}"` };
@@ -655,6 +682,8 @@
           title: incoming.title,
           group_id: incoming.group_id || "",
           target_audience: incoming.target_audience || "",
+          program_manager: incoming.program_manager || "",
+          lead_methodologist: incoming.lead_methodologist || "",
           duration: incoming.duration || { total_hours: 8, days: 1 },
           format: incoming.format || "",
           tags: incoming.tags || { competencies: [], tools: [], audience_level: [] },
@@ -684,12 +713,12 @@
 
   function downloadCsvTemplate() {
     const headers = [
-      "id","code","title","group_id","target_audience","total_hours","days","format",
+      "id","code","title","group_id","target_audience","program_manager","lead_methodologist","total_hours","days","format",
       "summary","goals","topics","competencies","tools","audience_level",
       "material_titles","material_types","material_summaries","material_locations","material_urls",
     ];
     const sample = [
-      "prg-example","PRG-NEW-01","Новая программа","grp-thinking","Линейный менеджмент","8","1","Очно",
+      "prg-example","PRG-NEW-01","Новая программа","grp-thinking","Линейный менеджмент","Иванов Иван","Петрова Анна","8","1","Очно",
       "Краткое описание программы","Первая цель|Вторая цель","Первая тема|Вторая тема","системный анализ|коммуникация","5 Зачем|SBI","линейный менеджмент",
       "Рабочая тетрадь","workbook","Описание материала","Google Drive / Папка","",
     ];
@@ -924,6 +953,8 @@
         "Subtitle",
       ),
       wordMetadataTable([
+        ["Руководитель программы", program.program_manager || ""],
+        ["Основной методолог", program.lead_methodologist || ""],
         ["Код программы", program.code || ""],
         ["Группа", getGroupTitle(program.group_id)],
         [
@@ -1864,6 +1895,10 @@
         <div class="card-meta">
           ${escapeHtml(hours)} ч / ${escapeHtml(days)} дн · ${escapeHtml(program.format || "Не указан")} · ${escapeHtml(program.target_audience || "Не указана")}
         </div>
+        <div class="card-owners">
+          <span><strong>Руководитель:</strong> ${escapeHtml(program.program_manager || "Не указан")}</span>
+          <span><strong>Основной методолог:</strong> ${escapeHtml(program.lead_methodologist || "Не указан")}</span>
+        </div>
         ${
           snippetHtml ||
           (program.content && program.content.summary
@@ -1999,6 +2034,8 @@
       code: "",
       title: "",
       target_audience: "",
+      program_manager: "",
+      lead_methodologist: "",
       duration: { total_hours: 8, days: 1 },
       format: "",
       tags: { competencies: [], tools: [], audience_level: [] },
@@ -2089,7 +2126,10 @@
     state.editDraft.title = dom.editTitle.value;
     state.editDraft.code = dom.editCode.value;
     state.editDraft.target_audience = dom.editAudience.value;
+    state.editDraft.program_manager = dom.editProgramManager.value;
+    state.editDraft.lead_methodologist = dom.editLeadMethodologist.value;
     state.editDraft.format = dom.editFormat.value;
+    state.editDraft.group_id = dom.editGroup.value;
     state.editDraft.duration.total_hours = dom.editHours.value;
     state.editDraft.duration.days = dom.editDays.value;
     state.editDraft.content.summary = dom.editSummary.value;
@@ -2167,7 +2207,16 @@
     dom.editTitle.value = d.title || "";
     dom.editCode.value = d.code || "";
     dom.editAudience.value = d.target_audience || "";
+    dom.editProgramManager.value = d.program_manager || "";
+    dom.editLeadMethodologist.value = d.lead_methodologist || "";
     dom.editFormat.value = d.format || "";
+    dom.editGroup.innerHTML = [
+      `<option value="">Без группы</option>`,
+      ...((state.data && Array.isArray(state.data.groups) ? state.data.groups : []).map(
+        (group) => `<option value="${escapeHtml(group.id)}">${escapeHtml(group.title || group.id)}</option>`,
+      )),
+    ].join("");
+    dom.editGroup.value = d.group_id || "";
     dom.editHours.value = d.duration.total_hours ?? "";
     dom.editDays.value = d.duration.days ?? "";
     dom.editSummary.value = d.content.summary || "";
@@ -2356,7 +2405,10 @@
     state.editDraft.title = title;
     state.editDraft.code = code;
     state.editDraft.target_audience = dom.editAudience.value.trim();
+    state.editDraft.program_manager = dom.editProgramManager.value.trim();
+    state.editDraft.lead_methodologist = dom.editLeadMethodologist.value.trim();
     state.editDraft.format = dom.editFormat.value.trim();
+    state.editDraft.group_id = dom.editGroup.value;
     state.editDraft.duration.total_hours = hours;
     state.editDraft.duration.days = days;
     state.editDraft.content.summary = dom.editSummary.value.trim();
@@ -2532,7 +2584,10 @@
     dom.editTitle = document.getElementById("edit-title");
     dom.editCode = document.getElementById("edit-code");
     dom.editAudience = document.getElementById("edit-audience");
+    dom.editProgramManager = document.getElementById("edit-program-manager");
+    dom.editLeadMethodologist = document.getElementById("edit-lead-methodologist");
     dom.editFormat = document.getElementById("edit-format");
+    dom.editGroup = document.getElementById("edit-group");
     dom.editHours = document.getElementById("edit-hours");
     dom.editDays = document.getElementById("edit-days");
     dom.editSummary = document.getElementById("edit-summary");

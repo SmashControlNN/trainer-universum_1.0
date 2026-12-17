@@ -553,6 +553,19 @@ mark {
   color: var(--text-muted);
 }
 
+.card-owners {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.card-owners strong {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
 .card-summary {
   margin: 0;
   font-size: 13px;
