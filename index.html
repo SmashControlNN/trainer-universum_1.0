@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="auto">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Тренерский универсум</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-brand">
+      <button type="button" class="btn-icon mobile-filter-btn" id="mobile-filter-toggle" aria-label="Открыть фильтры" aria-expanded="false" aria-controls="sidebar">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M4 6h16M7 12h10M10 18h4"/>
+        </svg>
+      </button>
+      <div class="brand-title-wrap">
+        <h1 class="brand-title">Тренерский универсум</h1>
+        <span class="results-badge" id="header-counter" aria-live="polite">Найдено: 0 из 0</span>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" class="btn btn-primary" id="add-program-btn" hidden>+ Добавить программу</button>
+      <label id="import-json-label" class="btn btn-secondary file-upload-btn" tabindex="0" role="button" aria-label="Импортировать CSV или JSON" hidden>
+        <span>Импорт CSV/JSON</span>
+        <input type="file" id="import-json-input" accept=".json,.csv,application/json,text/csv" hidden>
+      </label>
+      <button type="button" class="btn btn-secondary" id="download-csv-template-btn">Шаблон CSV</button>
+      <button type="button" class="btn btn-primary" id="export-json-btn">Скачать JSON</button>
+      <button type="button" class="btn-icon theme-toggle-btn" id="theme-toggle-btn" aria-label="Переключить тему" title="Переключить тему">
+        <span id="theme-icon" aria-hidden="true">🌓</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+
+  <div class="app-layout">
+    <aside class="sidebar" id="sidebar" aria-label="Поиск и фильтры">
+      <div class="sidebar-mobile-header">
+        <span class="sidebar-mobile-title">Фильтры и поиск</span>
+        <button type="button" class="btn-icon" id="sidebar-close-btn" aria-label="Закрыть фильтры">✕</button>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-counter-row">
+          <span class="sidebar-label">Режим просмотра</span>
+          <span class="sidebar-counter" id="sidebar-counter">Найдено: 0 из 0</span>
+        </div>
+        <div class="mode-switch" role="tablist" aria-label="Режим отображения">
+          <button type="button" role="tab" id="mode-all-btn" class="mode-btn active" aria-selected="true" data-mode="all">Все программы</button>
+          <button type="button" role="tab" id="mode-top5-btn" class="mode-btn" aria-selected="false" data-mode="top5">Умный подбор Top-5</button>
+        </div>
+      </div>
+
+      <div class="sidebar-section" id="smart-search-section">
+        <label class="field-label" for="smart-search-input">Умный поиск (опишите запрос человеческим языком)</label>
+        <input
+          type="search"
+          id="smart-search-input"
+          class="text-input"
+          placeholder="Например: практикум выход из кризиса тетрадь..."
+          autocomplete="off"
+        >
+        <p class="field-hint">TF-IDF ранжирование по программам и материалам (активно в режиме Top-5).</p>
+      </div>
+
+      <div class="sidebar-section">
+        <label class="field-label" for="text-search-input">Обычный поиск</label>
+        <input
+          type="search"
+          id="text-search-input"
+          class="text-input"
+          placeholder="Код, тема, инструмент, файл..."
+          autocomplete="off"
+        >
+      </div>
+
+      <div class="sidebar-section">
+        <label class="field-label" for="filter-group">Группа программ</label>
+        <select id="filter-group" class="select-input">
+          <option value="">Все группы</option>
+        </select>
+      </div>
+
+      <div class="sidebar-section">
+        <span class="field-label">Типы артефактов <span class="hint-inline">(все выбранные)</span></span>
+        <div class="checkbox-group" id="filter-material-types"></div>
+      </div>
+
+      <div class="sidebar-section">
+        <span class="field-label">Уровень аудитории <span class="hint-inline">(любой)</span></span>
+        <div class="checkbox-group" id="filter-audience-levels"></div>
+      </div>
+
+      <div class="sidebar-section">
+        <label class="field-label" for="filter-duration">Длительность</label>
+        <select id="filter-duration" class="select-input">
+          <option value="">Любая длительность</option>
+          <option value="lte8">≤ 8 ч</option>
+          <option value="8to16">8–16 ч</option>
+          <option value="16to32">16–32 ч</option>
+          <option value="gt32">&gt; 32 ч</option>
+        </select>
+      </div>
+
+      <div class="sidebar-section">
+        <span class="field-label">Формат <span class="hint-inline">(любой)</span></span>
+        <div class="checkbox-group" id="filter-formats"></div>
+      </div>
+
+      <div class="sidebar-section sidebar-actions">
+        <button type="button" class="btn btn-secondary btn-full" id="reset-filters-btn">Сбросить фильтры</button>
+      </div>
+    </aside>
+
+    <main class="main-content" id="main-content">
+      <section id="top5-section" class="top5-section" hidden aria-label="ТОП-5 по запросу">
+        <div class="section-header">
+          <h2 class="section-title">ТОП-5 по запросу</h2>
+          <span class="section-subtitle" id="top5-subtitle"></span>
+        </div>
+        <div id="top5-list" class="top5-list"></div>
+      </section>
+
+      <section id="all-programs-section" class="all-programs-section" aria-label="Каталог программ">
+        <div id="programs-grid" class="programs-grid"></div>
+      </section>
+
+      <div id="empty-state" class="empty-state" hidden>
+        <p class="empty-title">Ничего не найдено. Попробуйте изменить фильтры или запрос.</p>
+      </div>
+    </main>
+  </div>
+
+  <div id="edit-modal-backdrop" class="modal-backdrop" hidden>
+    <div id="edit-modal" class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
+      <div class="modal-header">
+        <h2 id="edit-modal-title" class="modal-title">Редактирование программы</h2>
+        <button type="button" class="btn-icon" id="modal-close-btn" aria-label="Закрыть окно">✕</button>
+      </div>
+
+      <div id="modal-dirty-confirm" class="inline-confirm modal-dirty-banner" hidden>
+        <span>Есть несохранённые изменения. Закрыть без сохранения?</span>
+        <div class="inline-confirm-actions">
+          <button type="button" class="btn btn-danger btn-sm" id="confirm-discard-btn">Закрыть без сохранения</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="cancel-discard-btn">Остаться</button>
+        </div>
+      </div>
+
+      <form id="edit-program-form" class="modal-body" novalidate>
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="edit-title" class="field-label">Название *</label>
+            <input type="text" id="edit-title" class="text-input" required>
+            <span class="field-error" id="err-title"></span>
+          </div>
+          <div class="form-field">
+            <label for="edit-code" class="field-label">Код программы *</label>
+            <input type="text" id="edit-code" class="text-input" required>
+            <span class="field-error" id="err-code"></span>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="edit-audience" class="field-label">Целевая аудитория</label>
+            <input type="text" id="edit-audience" class="text-input">
+          </div>
+          <div class="form-field">
+            <label for="edit-format" class="field-label">Формат</label>
+            <input type="text" id="edit-format" class="text-input">
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="edit-hours" class="field-label">Длительность (часов) *</label>
+            <input type="number" id="edit-hours" class="text-input" min="0.5" step="0.5" required>
+            <span class="field-error" id="err-hours"></span>
+          </div>
+          <div class="form-field">
+            <label for="edit-days" class="field-label">Длительность (дней) *</label>
+            <input type="number" id="edit-days" class="text-input" min="0.5" step="0.5" required>
+            <span class="field-error" id="err-days"></span>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="edit-summary" class="field-label">Описание программы</label>
+          <textarea id="edit-summary" class="textarea-input" rows="3"></textarea>
+        </div>
+
+        <div class="form-field">
+          <div class="field-header-row">
+            <label class="field-label">Цели программы</label>
+            <button type="button" class="btn btn-secondary btn-sm" id="add-goal-btn">+ Добавить цель</button>
+          </div>
+          <div id="edit-goals-list" class="editable-list"></div>
+        </div>
+
+        <div class="form-field">
+          <div class="field-header-row">
+            <label class="field-label">Темы программы</label>
+            <button type="button" class="btn btn-secondary btn-sm" id="add-topic-btn">+ Добавить тему</button>
+          </div>
+          <div id="edit-topics-list" class="editable-list"></div>
+        </div>
+
+        <div class="form-grid-3">
+          <div class="form-field">
+            <label class="field-label">Компетенции</label>
+            <div id="edit-chips-competencies" class="chips-editor"></div>
+          </div>
+          <div class="form-field">
+            <label class="field-label">Инструменты</label>
+            <div id="edit-chips-tools" class="chips-editor"></div>
+          </div>
+          <div class="form-field">
+            <label class="field-label">Уровень аудитории</label>
+            <div id="edit-chips-audience_level" class="chips-editor"></div>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <div class="field-header-row">
+            <label class="field-label">Материалы</label>
+            <button type="button" class="btn btn-secondary btn-sm" id="add-material-btn">+ Добавить материал</button>
+          </div>
+          <div id="edit-materials-list" class="editable-list"></div>
+        </div>
+      </form>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-danger" id="modal-delete-btn" hidden>Удалить</button>
+        <div id="modal-delete-confirm" class="inline-confirm" hidden>
+          <span>Удалить программу?</span>
+          <button type="button" class="btn btn-danger btn-sm" id="confirm-delete-btn">Да, удалить</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="cancel-delete-btn">Отмена</button>
+        </div>
+        <button type="button" class="btn btn-secondary" id="modal-cancel-btn">Отмена</button>
+        <button type="button" class="btn btn-primary" id="modal-save-btn">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="application/json" id="default-data">
+{
+  "version": "1.0",
+  "updated_at": "2026-12-17",
+  "groups": [
+    { "id": "grp-thinking", "title": "Развитие мышления", "order": 1 },
+    { "id": "grp-management", "title": "Управление людьми и командами", "order": 2 },
+    { "id": "grp-crisis", "title": "Устойчивость и антикризисное управление", "order": 3 }
+  ],
+  "programs": [
+    {
+      "id": "prg-001",
+      "group_id": "grp-thinking",
+      "code": "PRG-SYS-01",
+      "title": "Системное мышление для руководителей",
+      "target_audience": "Линейный и средний менеджмент",
+      "duration": { "total_hours": 16, "days": 2 },
+      "format": "Очно",
+      "tags": {
+        "competencies": ["системный анализ", "принятие решений", "причинно-следственные связи"],
+        "tools": ["петли обратной связи", "5 Зачем", "диаграмма Исикавы"],
+        "audience_level": ["линейный менеджмент", "средний менеджмент"]
+      },
+      "content": {
+        "summary": "Развитие навыка целостного видения процессов, поиска корневых причин сбоев и прогнозирования последствий управленческих решений.",
+        "goals": [
+          "Освоить инструмент 5 Зачем для диагностики операционных проблем",
+          "Научиться строить карты системных петель обратной связи",
+          "Снизить количество повторных сбоев на стыках подразделений"
+        ],
+        "topics": [
+          { "order": 1, "title": "Понятие системы и границы анализа", "keywords": ["целостность", "эмерджентность", "элементы"] },
+          { "order": 2, "title": "Петли обратной связи и задержки", "keywords": ["усиление", "балансировка", "архетипы"] },
+          { "order": 3, "title": "Диагностика корневых причин", "keywords": ["5 Зачем", "Исикава", "факторный анализ"] }
+        ]
+      },
+      "materials": [
+        {
+          "id": "mat-101",
+          "type": "workbook",
+          "title": "Рабочая тетрадь участника «Системный анализ»",
+          "storage_location": "Google Drive / Папка «Развитие мышления» / 2026 / Тетрадь_системное_v2.pdf",
+          "url": "",
+          "summary": "Содержит 12 бизнес-кейсов, шаблоны для метода 5 Зачем и листы самопроверки.",
+          "key_topics": ["Анализ сбоев", "Межфункциональные конфликты"],
+          "exercises": ["Практикум «Разбор конфликта отделов»", "Кейс «Узкое горлышко в согласованиях»"]
+        },
+        {
+          "id": "mat-102",
+          "type": "presentation",
+          "title": "Презентация тренера (2 дня)",
+          "storage_location": "Google Drive / Папка «Развитие мышления» / 2026 / Системное_мышление_слайды.pptx",
+          "url": "",
+          "summary": "72 слайда с визуальными моделями системных архетипов и заметками для ведущего.",
+          "key_topics": ["Эмерджентность", "Архетипы систем"],
+          "exercises": ["Мини-дискуссия «Эффект бумеранга»"]
+        }
+      ]
+    },
+    {
+      "id": "prg-002",
+      "group_id": "grp-management",
+      "code": "PRG-FBK-02",
+      "title": "Обратная связь и сложные диалоги",
+      "target_audience": "Руководители команд и тимлиды",
+      "duration": { "total_hours": 8, "days": 1 },
+      "format": "Гибрид",
+      "tags": {
+        "competencies": ["коммуникация", "обратная связь", "разрешение конфликтов"],
+        "tools": ["Я-высказывания", "модель SBI", "GROW"],
+        "audience_level": ["линейный менеджмент", "тимлиды"]
+      },
+      "content": {
+        "summary": "Практическая отработка развивающей и корректирующей обратной связи, снижения защитных реакций и конструктивного ведения сложных разговоров.",
+        "goals": [
+          "Отработать алгоритм подачи развивающей обратной связи по модели SBI",
+          "Научиться переводить обвинения в конструктивные Я-высказывания",
+          "Закрепить навык проведения регулярных встреч 1-on-1"
+        ],
+        "topics": [
+          { "order": 1, "title": "Барьеры восприятия и защитные реакции", "keywords": ["доверие", "эмоции", "интерпретации"] },
+          { "order": 2, "title": "Структура обратной связи SBI и Я-высказывания", "keywords": ["факты", "влияние", "договоренности"] }
+        ]
+      },
+      "materials": [
+        {
+          "id": "mat-201",
+          "type": "game_cards",
+          "title": "Колода игровых карточек «Диалог на равных»",
+          "storage_location": "Google Drive / Папка «Управление командами» / Игротеки / Карточки_Обратная_связь.pdf",
+          "url": "",
+          "summary": "Набор из 36 карточек с реальными рабочими ситуациями и ролями для отработки в тройках.",
+          "key_topics": ["Конструктивная критика", "Работа с сопротивлением"],
+          "exercises": ["Ролевая игра «Срыв дедлайна без обвинений»"]
+        },
+        {
+          "id": "mat-202",
+          "type": "scenario",
+          "title": "Сценарий фасилитации и тайминг тренинга",
+          "storage_location": "Google Drive / Папка «Управление командами» / Сценарии / Сценарий_ОС_8ч.docx",
+          "url": "",
+          "summary": "Поминутный план дня, вопросы для дебрифинга и чек-лист подготовки аудитории.",
+          "key_topics": ["Фасилитация", "Дебрифинг"],
+          "exercises": ["Разминка «Факт или оценка»"]
+        },
+        {
+          "id": "mat-203",
+          "type": "manual",
+          "title": "Методичка для наблюдателей и HRBP",
+          "storage_location": "Google Drive / Папка «Управление командами» / Методички / Методичка_ОС_v1.pdf",
+          "url": "",
+          "summary": "Критерии оценки навыков участников и рекомендации по посттренинговому сопровождению.",
+          "key_topics": ["Оценка навыка", "Посттренинг"],
+          "exercises": []
+        }
+      ]
+    },
+    {
+      "id": "prg-003",
+      "group_id": "grp-crisis",
+      "code": "PRG-CRS-03",
+      "title": "Выход из кризиса и антикризисные решения",
+      "target_audience": "Линейные руководители и руководители подразделений",
+      "duration": { "total_hours": 24, "days": 3 },
+      "format": "Очно",
+      "tags": {
+        "competencies": ["антикризисное управление", "стрессоустойчивость", "приоритизация"],
+        "tools": ["матрица Эйзенхауэра", "сценарное планирование", "план Б"],
+        "audience_level": ["линейный менеджмент", "средний менеджмент"]
+      },
+      "content": {
+        "summary": "Интенсивный практикум по стабилизации процессов в условиях высокой неопределённости, быстрому выходу из кризиса и сохранению эффективности команды.",
+        "goals": [
+          "Освоить алгоритм быстрой оценки потерь и стабилизации операций в первые 72 часа",
+          "Научиться распределять ограниченные ресурсы с помощью матрицы Эйзенхауэра",
+          "Сформировать антикризисный план коммуникаций для линейных руководителей"
+        ],
+        "topics": [
+          { "order": 1, "title": "Диагностика кризиса и точки стабилизации", "keywords": ["риски", "выход из кризиса", "скорость"] },
+          { "order": 2, "title": "Приоритизация в условиях дефицита ресурсов", "keywords": ["Эйзенхауэр", "фокус", "делегирование"] },
+          { "order": 3, "title": "Антикризисная коммуникация с командой", "keywords": ["прозрачность", "поддержка", "ритуалы"] }
+        ]
+      },
+      "materials": [
+        {
+          "id": "mat-301",
+          "type": "workbook",
+          "title": "Рабочая тетрадь «Практикум: выход из кризиса»",
+          "storage_location": "Google Drive / Папка «Антикризис» / 2026 / Тетрадь_выход_из_кризиса_линейным.pdf",
+          "url": "",
+          "summary": "Практическая тетрадь для линейных руководителей с шаблонами антикризисного штаба и разбором сложных кейсов.",
+          "key_topics": ["Выход из кризиса", "Антикризисный план", "Линейные руководители"],
+          "exercises": ["Практикум «Выход из кризиса за 72 часа»", "Кейс «Кадровый и ресурсный дефицит»"]
+        },
+        {
+          "id": "mat-302",
+          "type": "presentation",
+          "title": "Презентация курса «Антикризисное лидерство»",
+          "storage_location": "Google Drive / Папка «Антикризис» / 2026 / Слайды_Антикризис_3дн.pptx",
+          "url": "",
+          "summary": "Визуальные схемы стабилизации процессов, матрицы рисков и правила работы со стрессом команды.",
+          "key_topics": ["Стабилизация", "Управление рисками"],
+          "exercises": ["Групповой мозговой штурм «Стоп-лист потерь»"]
+        },
+        {
+          "id": "mat-303",
+          "type": "other",
+          "title": "Чек-лист и шаблон антикризисного дашборда",
+          "storage_location": "SharePoint / Библиотека шаблонов / Антикризис / Дашборд_рисков_v3.xlsx",
+          "url": "",
+          "summary": "Готовый Excel-шаблон для ежедневного мониторинга критических показателей в период кризиса.",
+          "key_topics": ["Мониторинг", "KPI"],
+          "exercises": []
+        }
+      ]
+    },
+    {
+      "id": "prg-004",
+      "group_id": "grp-management",
+      "code": "PRG-STR-04",
+      "title": "Стратегическое целеполагание и командные ритуалы",
+      "target_audience": "Топ-менеджмент и руководители департаментов",
+      "duration": { "total_hours": 40, "days": 5 },
+      "format": "Онлайн",
+      "tags": {
+        "competencies": ["стратегическое мышление", "целеполагание", "фасилитация"],
+        "tools": ["SMART", "OKR", "GROW", "ретроспектива"],
+        "audience_level": ["топ-менеджмент", "средний менеджмент"]
+      },
+      "content": {
+        "summary": "Комплексная программа по каскадированию целей, настройке командных ритуалов синхронизации и вовлечению подразделений в реализацию стратегии.",
+        "goals": [
+          "Сформулировать измеримые цели по SMART и ключевые результаты OKR",
+          "Внедрить регулярные командные ритуалы планирования и ретроспектив",
+          "Согласовать межкомандные зависимости на горизонте года"
+        ],
+        "topics": [
+          { "order": 1, "title": "От стратегии к целям SMART и OKR", "keywords": ["метрики", "амбициозность", "каскадирование"] },
+          { "order": 2, "title": "Командные ритуалы и ритм управления", "keywords": ["синхронизация", "ретроспектива", "вовлеченность"] }
+        ]
+      },
+      "materials": [
+        {
+          "id": "mat-401",
+          "type": "presentation",
+          "title": "Презентация модуля «SMART и OKR»",
+          "storage_location": "Google Drive / Папка «Стратегия» / 2026 / Модуль_SMART_OKR.pptx",
+          "url": "",
+          "summary": "Примеры качественных и неудачных формулировок целей, шаблоны досок для онлайн-сессий.",
+          "key_topics": ["SMART", "OKR", "Целеполагание"],
+          "exercises": ["Практикум «Редизайн квартальных целей»"]
+        },
+        {
+          "id": "mat-402",
+          "type": "manual",
+          "title": "Руководство по проведению командных ритуалов",
+          "storage_location": "Google Drive / Папка «Стратегия» / 2026 / Гайд_командные_ритуалы.pdf",
+          "url": "",
+          "summary": "Подробное описание форматов стендапов, ретроспектив и квартальных стратегических сессий.",
+          "key_topics": ["Ритуалы", "Синхронизация"],
+          "exercises": ["Чек-лист запуска ретроспективы"]
+        }
+      ]
+    }
+  ]
+}
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="supabase-config.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
