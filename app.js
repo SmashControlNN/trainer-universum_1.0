@@ -5,6 +5,8 @@
   const THEME_KEY = "trainer-universum:theme";
   const appConfig = window.UNIVERSUM_CONFIG || {};
   const catalogSlug = appConfig.catalogSlug || "universum";
+  const catalogStorageMode =
+    appConfig.catalogStorageMode === "rows" ? "rows" : "document";
   const STOP_WORDS = new Set([
     "и",
     "в",
@@ -38,6 +40,8 @@
     data: null,
     supabase: null,
     catalogRevision: null,
+    programRevisions: new Map(),
+    groupRevisions: new Map(),
     catalogAvailable: false,
     mode: "all",
     searchQuery: "",
@@ -103,6 +107,32 @@
   }
 
   // === Data layer ===
+  function validateDuration(duration) {
+    if (
+      !duration ||
+      typeof duration !== "object" ||
+      Array.isArray(duration) ||
+      Object.keys(duration).some(
+        (field) => !["total_hours", "days"].includes(field),
+      ) ||
+      !["total_hours", "days"].some(
+        (field) => duration[field] !== undefined,
+      )
+    ) {
+      return "ожидаются total_hours и/или days";
+    }
+    for (const field of ["total_hours", "days"]) {
+      if (
+        duration[field] !== undefined &&
+        (!Number.isFinite(Number(duration[field])) ||
+          Number(duration[field]) <= 0)
+      ) {
+        return `поле ${field} должно быть положительным числом`;
+      }
+    }
+    return null;
+  }
+
   function validateDataSchema(data) {
     if (!data || typeof data !== "object") {
       return {
@@ -176,17 +206,14 @@
           error: `У программы "${p.title}" неизвестная группа "${p.group_id}".`,
         };
       }
-      if (
-        p.duration &&
-        (!Number.isFinite(Number(p.duration.total_hours)) ||
-          Number(p.duration.total_hours) <= 0 ||
-          !Number.isFinite(Number(p.duration.days)) ||
-          Number(p.duration.days) <= 0)
-      ) {
-        return {
-          valid: false,
-          error: `У программы "${p.title}" некорректная длительность.`,
-        };
+      if (p.duration !== undefined) {
+        const durationError = validateDuration(p.duration);
+        if (durationError) {
+          return {
+            valid: false,
+            error: `У программы "${p.title}" некорректная длительность: ${durationError}.`,
+          };
+        }
       }
       if (p.tags && typeof p.tags !== "object") {
         return {
@@ -327,13 +354,114 @@
     renderMain();
   }
 
+  function programFromRow(row) {
+    const program = {
+      ...(row.extra && typeof row.extra === "object" && !Array.isArray(row.extra)
+        ? row.extra
+        : {}),
+      id: row.id,
+      code: row.code || "",
+      title: row.title,
+      group_id: row.group_id || "",
+      target_audience: row.target_audience || "",
+      format: row.format || "",
+      tags: row.tags || { competencies: [], tools: [], audience_level: [] },
+      content: row.content || { summary: "", goals: [], topics: [] },
+      materials: Array.isArray(row.materials) ? row.materials : [],
+    };
+    const duration = {};
+    if (row.duration_total_hours !== null) {
+      duration.total_hours = Number(row.duration_total_hours);
+    }
+    if (row.duration_days !== null) {
+      duration.days = Number(row.duration_days);
+    }
+    if (Object.keys(duration).length) program.duration = duration;
+    return program;
+  }
+
+  async function loadCatalogFromRows(restoreDraft = true) {
+    const [groupsResult, programsResult] = await Promise.all([
+      state.supabase
+        .from("app_catalog_groups")
+        .select("id, title, sort_order, extra, revision, updated_at")
+        .eq("catalog_slug", catalogSlug)
+        .order("sort_order", { ascending: true }),
+      state.supabase
+        .from("app_catalog_programs")
+        .select("id, code, title, group_id, target_audience, duration_total_hours, duration_days, format, tags, content, materials, extra, revision, updated_at")
+        .eq("catalog_slug", catalogSlug)
+        .order("title", { ascending: true }),
+    ]);
+    if (groupsResult.error) throw groupsResult.error;
+    if (programsResult.error) throw programsResult.error;
+
+    const groups = groupsResult.data || [];
+    const programs = programsResult.data || [];
+    if (!groups.length && !programs.length) {
+      throw new Error(
+        "Таблицы нового каталога пусты. Проверьте запуск SQL-миграции для catalog_slug.",
+      );
+    }
+    const latestUpdatedAt = [...groups, ...programs]
+      .map((row) => row.updated_at)
+      .filter(Boolean)
+      .sort()
+      .pop();
+    const data = {
+      version: "1.0",
+      updated_at: latestUpdatedAt
+        ? new Date(latestUpdatedAt).toISOString().slice(0, 10)
+        : getTodayIsoDate(),
+      groups: groups.map((group) => ({
+        ...(group.extra && typeof group.extra === "object" && !Array.isArray(group.extra)
+          ? group.extra
+          : {}),
+        id: group.id,
+        title: group.title,
+        order: group.sort_order,
+      })),
+      programs: programs.map(programFromRow),
+    };
+    const check = validateDataSchema(data);
+    if (!check.valid) {
+      throw new Error(`В каталоге Supabase некорректные данные: ${check.error}`);
+    }
+
+    state.groupRevisions = new Map(
+      groups.map((group) => [group.id, Number(group.revision)]),
+    );
+    state.programRevisions = new Map(
+      programs.map((program) => [program.id, Number(program.revision)]),
+    );
+    setData(data, null, true);
+    updateEditControls();
+    if (restoreDraft) restoreLocalDraft();
+  }
+
   async function loadCatalogFromSupabase() {
-    const fallback = await loadStaticData();
     if (!state.supabase) {
-      setData(fallback, null, false);
+      setData(await loadStaticData(), null, false);
       return;
     }
 
+    if (catalogStorageMode === "rows") {
+      try {
+        await loadCatalogFromRows();
+      } catch (err) {
+        console.error("Не удалось загрузить каталог из Supabase:", err);
+        const fallback = await loadStaticData();
+        setData(fallback, null, false);
+        updateEditControls();
+        showToast(
+          `Не удалось загрузить каталог из Supabase: ${err.message || "ошибка соединения"}`,
+          "error",
+        );
+      }
+      return;
+    }
+
+    const fallback = await loadStaticData();
     try {
       const { data: row, error } = await state.supabase
         .from("app_catalogs")
@@ -390,6 +518,9 @@
 
   async function saveCatalogToSupabase(nextData) {
     if (!state.supabase) throw new Error("Supabase не настроен.");
+    if (catalogStorageMode === "rows") {
+      return saveCatalogToRows(nextData);
+    }
     if (!state.catalogAvailable || !Number.isInteger(state.catalogRevision)) {
       throw new Error("Каталог не загружен из Supabase; сохранение отменено.");
     }
@@ -415,6 +546,210 @@
 
     setData(updated.data, updated.revision, true);
     return updated.data;
+  }
+
+  function groupToRow(group) {
+    return {
+      catalog_slug: catalogSlug,
+      id: group.id,
+      title: group.title,
+      sort_order:
+        group.order !== undefined &&
+        group.order !== null &&
+        Number.isInteger(Number(group.order))
+        ? Number(group.order)
+        : null,
+      extra: getExtraFields(group, ["id", "title", "order"]),
+    };
+  }
+
+  function getExtraFields(value, knownFields) {
+    const extra = {};
+    for (const [key, item] of Object.entries(value || {})) {
+      if (!knownFields.includes(key)) extra[key] = item;
+    }
+    return extra;
+  }
+
+  function programToRow(program) {
+    const duration = program.duration || {};
+    return {
+      catalog_slug: catalogSlug,
+      id: program.id,
+      code: program.code || "",
+      title: program.title,
+      group_id: program.group_id || null,
+      target_audience: program.target_audience || "",
+      duration_total_hours:
+        duration.total_hours === undefined ? null : Number(duration.total_hours),
+      duration_days:
+        duration.days === undefined ? null : Number(duration.days),
+      format: program.format || "",
+      tags: program.tags || { competencies: [], tools: [], audience_level: [] },
+      content: program.content || { summary: "", goals: [], topics: [] },
+      materials: Array.isArray(program.materials) ? program.materials : [],
+      extra: getExtraFields(program, [
+        "id",
+        "code",
+        "title",
+        "group_id",
+        "target_audience",
+        "duration",
+        "format",
+        "tags",
+        "content",
+        "materials",
+      ]),
+    };
+  }
+
+  function sameRowData(left, right) {
+    return JSON.stringify(left) === JSON.stringify(right);
+  }
+
+  async function saveVersionedRow(table, row, id, revisions, isNew) {
+    const updatedAt = new Date().toISOString();
+    if (isNew) {
+      const { data, error } = await state.supabase
+        .from(table)
+        .insert({ ...row, revision: 1, updated_at: updatedAt })
+        .select("id, revision")
+        .maybeSingle();
+      if (error) {
+        if (error.code === "23505") {
+          throw new Error(`Запись "${id}" уже создана другим редактором. Обновите каталог.`);
+        }
+        throw error;
+      }
+      if (!data) throw new Error(`Supabase не вернул созданную запись "${id}".`);
+      revisions.set(id, Number(data.revision));
+      return;
+    }
+
+    const revision = revisions.get(id);
+    if (!Number.isInteger(revision)) {
+      throw new Error(`Не найдена версия записи "${id}". Обновите каталог.`);
+    }
+    const { data, error } = await state.supabase
+      .from(table)
+      .update({ ...row, revision: revision + 1, updated_at: updatedAt })
+      .eq("catalog_slug", catalogSlug)
+      .eq("id", id)
+      .eq("revision", revision)
+      .select("id, revision")
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) {
+      throw new Error(
+        `Запись "${id}" уже изменена другим редактором. Обновите каталог и перенесите свои изменения.`,
+      );
+    }
+    revisions.set(id, Number(data.revision));
+  }
+
+  async function deleteVersionedRow(table, id, revisions) {
+    const revision = revisions.get(id);
+    if (!Number.isInteger(revision)) {
+      throw new Error(`Не найдена версия записи "${id}". Обновите каталог.`);
+    }
+    const { data, error } = await state.supabase
+      .from(table)
+      .delete()
+      .eq("catalog_slug", catalogSlug)
+      .eq("id", id)
+      .eq("revision", revision)
+      .select("id")
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) {
+      throw new Error(
+        `Запись "${id}" уже изменена другим редактором. Обновите каталог перед удалением.`,
+      );
+    }
+    revisions.delete(id);
+  }
+
+  async function saveCatalogToRows(nextData) {
+    if (!state.catalogAvailable) {
+      throw new Error("Каталог не загружен из Supabase; сохранение отменено.");
+    }
+
+    const previousGroups = new Map(state.data.groups.map((group) => [group.id, group]));
+    const nextGroups = new Map(nextData.groups.map((group) => [group.id, group]));
+    const previousPrograms = new Map(
+      state.data.programs.map((program) => [program.id, program]),
+    );
+    const nextPrograms = new Map(
+      nextData.programs.map((program) => [program.id, program]),
+    );
+    let completedWrites = 0;
+
+    try {
+      for (const group of nextData.groups) {
+        const previous = previousGroups.get(group.id);
+        const row = groupToRow(group);
+        if (previous && sameRowData(groupToRow(previous), row)) continue;
+        await saveVersionedRow(
+          "app_catalog_groups",
+          row,
+          group.id,
+          state.groupRevisions,
+          !previous,
+        );
+        completedWrites += 1;
+      }
+
+      for (const program of nextData.programs) {
+        const previous = previousPrograms.get(program.id);
+        const row = programToRow(program);
+        if (previous && sameRowData(programToRow(previous), row)) continue;
+        await saveVersionedRow(
+          "app_catalog_programs",
+          row,
+          program.id,
+          state.programRevisions,
+          !previous,
+        );
+        completedWrites += 1;
+      }
+
+      for (const program of state.data.programs) {
+        if (nextPrograms.has(program.id)) continue;
+        await deleteVersionedRow(
+          "app_catalog_programs",
+          program.id,
+          state.programRevisions,
+        );
+        completedWrites += 1;
+      }
+
+      for (const group of state.data.groups) {
+        if (nextGroups.has(group.id)) continue;
+        await deleteVersionedRow(
+          "app_catalog_groups",
+          group.id,
+          state.groupRevisions,
+        );
+        completedWrites += 1;
+      }
+    } catch (err) {
+      if (completedWrites > 0) {
+        let reloaded = false;
+        try {
+          await loadCatalogFromRows(false);
+          reloaded = true;
+        } catch (reloadError) {
+          console.error("Не удалось обновить каталог после частичного сохранения:", reloadError);
+        }
+        throw new Error(
+          `Сохранена часть изменений (${completedWrites} записей). ${reloaded ? "Каталог перезагружен из базы." : "Не удалось перечитать каталог; обновите страницу перед продолжением."} Проверьте импорт и повторите оставшиеся изменения. ${err.message || ""}`,
+        );
+      }
+      throw err;
+    }
+
+    setData(nextData, null, true);
+    return nextData;
   }
 
   async function initData() {
@@ -600,14 +935,13 @@
       if (p.group_id && !groupIds.has(p.group_id)) {
         return { valid: false, error: `У программы "${p.title}" неизвестная группа "${p.group_id}"` };
       }
-      if (p.duration) {
-        if (typeof p.duration !== "object") {
-          return { valid: false, error: `У программы "${p.title}" некорректный объект duration` };
-        }
-        for (const field of ["total_hours", "days"]) {
-          if (p.duration[field] !== undefined && (!Number.isFinite(Number(p.duration[field])) || Number(p.duration[field]) <= 0)) {
-            return { valid: false, error: `У программы "${p.title}" некорректно поле "${field}"` };
-          }
+      if (p.duration !== undefined) {
+        const durationError = validateDuration(p.duration);
+        if (durationError) {
+          return {
+            valid: false,
+            error: `У программы "${p.title}" некорректная длительность: ${durationError}`,
+          };
         }
       }
       if (p.tags && typeof p.tags !== "object") {
@@ -676,7 +1010,7 @@
     for (const incoming of incomingPrograms) {
       const index = merged.programs.findIndex((item) => item.id === incoming.id);
       if (index === -1) {
-        merged.programs.push({
+        const newProgram = {
           id: incoming.id,
           code: incoming.code || "",
           title: incoming.title,
@@ -684,12 +1018,13 @@
           target_audience: incoming.target_audience || "",
           program_manager: incoming.program_manager || "",
           lead_methodologist: incoming.lead_methodologist || "",
-          duration: incoming.duration || { total_hours: 8, days: 1 },
           format: incoming.format || "",
           tags: incoming.tags || { competencies: [], tools: [], audience_level: [] },
           content: incoming.content || { summary: "", goals: [], topics: [] },
           materials: incoming.materials || [],
-        });
+        };
+        if (incoming.duration) newProgram.duration = deepClone(incoming.duration);
+        merged.programs.push(newProgram);
         continue;
       }
       const existing = merged.programs[index];
@@ -1494,7 +1829,8 @@
 
   function matchesDurationBucket(hours, bucket) {
     if (!bucket) return true;
-    const h = Number(hours) || 0;
+    const h = Number(hours);
+    if (!Number.isFinite(h) || h <= 0) return false;
     if (bucket === "lte8") return h <= 8;
     if (bucket === "8to16") return h > 8 && h <= 16;
     if (bucket === "16to32") return h > 16 && h <= 32;
@@ -1826,8 +2162,8 @@
     const highlight = (text) =>
       highlightTextHtml(text, highlightQuery, highlightTokens);
     const groupTitle = getGroupTitle(program.group_id);
-    const hours = program.duration ? program.duration.total_hours : 0;
-    const days = program.duration ? program.duration.days : 0;
+    const hours = program.duration?.total_hours ?? "—";
+    const days = program.duration?.days ?? "—";
     const competencies =
       program.tags && Array.isArray(program.tags.competencies)
         ? program.tags.competencies
@@ -2036,7 +2372,7 @@
       target_audience: "",
       program_manager: "",
       lead_methodologist: "",
-      duration: { total_hours: 8, days: 1 },
+      duration: {},
       format: "",
       tags: { competencies: [], tools: [], audience_level: [] },
       content: { summary: "", goals: [], topics: [] },
@@ -2081,10 +2417,7 @@
     )
       ? state.editDraft.tags.audience_level
       : [];
-    state.editDraft.duration = state.editDraft.duration || {
-      total_hours: 8,
-      days: 1,
-    };
+    state.editDraft.duration = state.editDraft.duration || {};
     state.editDraft.materials = Array.isArray(state.editDraft.materials)
       ? state.editDraft.materials
       : [];
@@ -2164,6 +2497,7 @@
     }
 
     const program = deepClone(draft.program);
+    program.duration = program.duration || {};
     const existing = state.data.programs.find((item) => item.id === program.id);
     state.editingProgramId = existing ? program.id : null;
     state.editDraft = program;
@@ -2380,8 +2714,10 @@
     clearValidationErrors();
     const title = dom.editTitle.value.trim();
     const code = dom.editCode.value.trim();
-    const hours = Number(dom.editHours.value);
-    const days = Number(dom.editDays.value);
+    const hoursValue = dom.editHours.value.trim();
+    const daysValue = dom.editDays.value.trim();
+    const hours = hoursValue === "" ? undefined : Number(hoursValue);
+    const days = daysValue === "" ? undefined : Number(daysValue);
     let hasError = false;
 
     if (!title) {
@@ -2392,12 +2728,12 @@
       dom.errCode.textContent = "Код программы обязателен.";
       hasError = true;
     }
-    if (!Number.isFinite(hours) || hours <= 0) {
-      dom.errHours.textContent = "Укажите положительное число часов.";
+    if (hoursValue !== "" && (!Number.isFinite(hours) || hours <= 0)) {
+      dom.errHours.textContent = "Укажите положительное число часов или оставьте поле пустым.";
       hasError = true;
     }
-    if (!Number.isFinite(days) || days <= 0) {
-      dom.errDays.textContent = "Укажите положительное число дней.";
+    if (daysValue !== "" && (!Number.isFinite(days) || days <= 0)) {
+      dom.errDays.textContent = "Укажите положительное число дней или оставьте поле пустым.";
       hasError = true;
     }
     if (hasError) return;
@@ -2409,8 +2745,10 @@
     state.editDraft.lead_methodologist = dom.editLeadMethodologist.value.trim();
     state.editDraft.format = dom.editFormat.value.trim();
     state.editDraft.group_id = dom.editGroup.value;
-    state.editDraft.duration.total_hours = hours;
-    state.editDraft.duration.days = days;
+    const duration = {};
+    if (hours !== undefined) duration.total_hours = hours;
+    if (days !== undefined) duration.days = days;
+    state.editDraft.duration = duration;
     state.editDraft.content.summary = dom.editSummary.value.trim();
     state.editDraft.content.goals = state.editDraft.content.goals
       .map((g) => g.trim())
@@ -2423,10 +2761,14 @@
     const existingIndex = state.editingProgramId
       ? nextData.programs.findIndex((p) => p.id === state.editingProgramId)
       : nextData.programs.findIndex((p) => p.id === state.editDraft.id);
+    const programToSave = deepClone(state.editDraft);
+    if (!Object.keys(programToSave.duration || {}).length) {
+      delete programToSave.duration;
+    }
     if (existingIndex !== -1) {
-      nextData.programs[existingIndex] = deepClone(state.editDraft);
+      nextData.programs[existingIndex] = programToSave;
     } else {
-      nextData.programs.push(deepClone(state.editDraft));
+      nextData.programs.push(programToSave);
     }
     nextData.updated_at = getTodayIsoDate();
 
