@@ -26,6 +26,7 @@
         <span>Импорт CSV/JSON</span>
         <input type="file" id="import-json-input" accept=".json,.csv,application/json,text/csv" hidden>
       </label>
+      <button type="button" class="btn btn-secondary" id="open-json-text-btn" hidden>Вставить JSON</button>
       <button type="button" class="btn btn-secondary" id="download-csv-template-btn">Шаблон CSV</button>
       <button type="button" class="btn btn-primary" id="export-json-btn">Скачать JSON</button>
       <button type="button" class="btn-icon theme-toggle-btn" id="theme-toggle-btn" aria-label="Переключить тему" title="Переключить тему">
@@ -132,6 +133,27 @@
         <p class="empty-title">Ничего не найдено. Попробуйте изменить фильтры или запрос.</p>
       </div>
     </main>
+  </div>
+
+  <div id="json-text-modal-backdrop" class="modal-backdrop" hidden>
+    <div class="modal-dialog json-import-dialog" role="dialog" aria-modal="true" aria-labelledby="json-text-modal-title">
+      <div class="modal-header">
+        <h2 id="json-text-modal-title" class="modal-title">Импорт JSON текстом</h2>
+        <button type="button" class="btn-icon" id="json-text-close-btn" aria-label="Закрыть окно">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="field-hint">Вставьте объект каталога, массив программ или одну программу. После проверки JSON будет добавлен в каталог.</p>
+        <div class="form-field">
+          <label for="json-text-input" class="field-label">JSON</label>
+          <textarea id="json-text-input" class="textarea-input json-text-input" rows="14" spellcheck="false" placeholder='{"programs": [...], "groups": [...]}'></textarea>
+          <span class="field-error" id="json-text-error"></span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="json-text-cancel-btn">Отмена</button>
+        <button type="button" class="btn btn-primary" id="json-text-import-btn">Проверить и импортировать</button>
+      </div>
+    </div>
   </div>
 
   <div id="edit-modal-backdrop" class="modal-backdrop" hidden>

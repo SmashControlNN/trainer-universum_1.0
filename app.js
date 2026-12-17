@@ -330,6 +330,7 @@
     dom.addProgramBtn.hidden = !canEdit;
     dom.importJsonLabel.hidden = !canEdit;
     dom.importJsonInput.disabled = !canEdit;
+    dom.openJsonTextBtn.hidden = !canEdit;
     renderMain();
   }
 
@@ -1038,6 +1039,47 @@
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
+  }
+
+  async function importJsonTextValue(text) {
+    if (!state.catalogAvailable) {
+      showToast("Каталог ещё не загружен из Supabase.", "error");
+      return false;
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(String(text).replace(/^\uFEFF/, ""));
+    } catch (err) {
+      dom.jsonTextError.textContent = "Некорректный JSON: проверьте скобки, кавычки и запятые.";
+      return false;
+    }
+    let incomingPrograms;
+    let incomingGroups = [];
+    if (Array.isArray(parsed)) {
+      incomingPrograms = parsed;
+    } else if (parsed && Array.isArray(parsed.programs)) {
+      incomingPrograms = parsed.programs;
+      if (Array.isArray(parsed.groups)) incomingGroups = parsed.groups;
+    } else if (parsed && typeof parsed === "object") {
+      incomingPrograms = [parsed];
+    } else {
+      dom.jsonTextError.textContent = "Ожидается объект каталога, массив программ или одна программа.";
+      return false;
+    }
+    const check = validateImportPrograms(incomingPrograms, incomingGroups);
+    if (!check.valid) {
+      dom.jsonTextError.textContent = check.error;
+      return false;
+    }
+    try {
+      const merged = mergeImportedData(incomingPrograms, incomingGroups);
+      await saveCatalogToSupabase(merged);
+      showToast(`Импортировано или обновлено программ: ${incomingPrograms.length}`, "success");
+      return true;
+    } catch (err) {
+      dom.jsonTextError.textContent = err.message || "Не удалось сохранить импорт.";
+      return false;
+    }
   }
 
   function handleImportFile(event) {
@@ -2441,6 +2483,19 @@
     dom.errDays.textContent = "";
   }
 
+  function refreshEmptyFieldStates() {
+    const form = document.getElementById("edit-program-form");
+    if (!form) return;
+    form.querySelectorAll("input, textarea, select").forEach((field) => {
+      const empty = String(field.value ?? "").trim() === "";
+      field.classList.toggle("is-empty-field", empty);
+      field.title = empty ? "Поле пока не заполнено" : "";
+    });
+    form.querySelectorAll(".chips-editor").forEach((editor) => {
+      editor.classList.toggle("is-empty-field", !editor.querySelector(".chip-editable"));
+    });
+  }
+
   function populateEditForm() {
     const d = state.editDraft;
     dom.editTitle.value = d.title || "";
@@ -2457,6 +2512,7 @@
     renderChipsEditor("tools");
     renderChipsEditor("audience_level");
     renderMaterialsEditor();
+    refreshEmptyFieldStates();
   }
 
   function renderGoalsEditor() {
@@ -2470,6 +2526,7 @@
       </div>`,
       )
       .join("");
+    refreshEmptyFieldStates();
   }
 
   function renderChipsEditor(tagKey) {
@@ -2492,6 +2549,7 @@
         <input type="text" class="text-input" data-chip-input="${tagKey}" placeholder="Добавить...">
         <button type="button" class="btn btn-secondary btn-sm" data-chip-add="${tagKey}">+</button>
       </div>`;
+    refreshEmptyFieldStates();
   }
 
   function renderTopicsEditor() {
@@ -2537,6 +2595,7 @@
         </div>`;
       })
       .join("");
+    refreshEmptyFieldStates();
   }
 
   function renderMaterialsEditor() {
@@ -2595,6 +2654,7 @@
       </div>`,
       )
       .join("");
+    refreshEmptyFieldStates();
   }
 
   async function saveEditModal() {
@@ -2765,6 +2825,13 @@
     dom.sidebarCounter = document.getElementById("sidebar-counter");
     dom.importJsonInput = document.getElementById("import-json-input");
     dom.importJsonLabel = document.getElementById("import-json-label");
+    dom.openJsonTextBtn = document.getElementById("open-json-text-btn");
+    dom.jsonTextModalBackdrop = document.getElementById("json-text-modal-backdrop");
+    dom.jsonTextInput = document.getElementById("json-text-input");
+    dom.jsonTextError = document.getElementById("json-text-error");
+    dom.jsonTextCloseBtn = document.getElementById("json-text-close-btn");
+    dom.jsonTextCancelBtn = document.getElementById("json-text-cancel-btn");
+    dom.jsonTextImportBtn = document.getElementById("json-text-import-btn");
     dom.downloadCsvTemplateBtn = document.getElementById("download-csv-template-btn");
     dom.exportJsonBtn = document.getElementById("export-json-btn");
     dom.themeToggleBtn = document.getElementById("theme-toggle-btn");
@@ -2827,6 +2894,25 @@
   function bindEvents() {
     dom.addProgramBtn.addEventListener("click", () => openEditModal(null));
     dom.importJsonInput.addEventListener("change", handleImportFile);
+    dom.openJsonTextBtn.addEventListener("click", () => {
+      dom.jsonTextError.textContent = "";
+      dom.jsonTextInput.value = "";
+      dom.jsonTextModalBackdrop.hidden = false;
+      dom.jsonTextInput.focus();
+    });
+    const closeJsonTextModal = () => {
+      dom.jsonTextModalBackdrop.hidden = true;
+    };
+    dom.jsonTextCloseBtn.addEventListener("click", closeJsonTextModal);
+    dom.jsonTextCancelBtn.addEventListener("click", closeJsonTextModal);
+    dom.jsonTextModalBackdrop.addEventListener("click", (event) => {
+      if (event.target === dom.jsonTextModalBackdrop) closeJsonTextModal();
+    });
+    dom.jsonTextImportBtn.addEventListener("click", async () => {
+      dom.jsonTextError.textContent = "";
+      const imported = await importJsonTextValue(dom.jsonTextInput.value);
+      if (imported) closeJsonTextModal();
+    });
     dom.downloadCsvTemplateBtn.addEventListener("click", downloadCsvTemplate);
     dom.exportJsonBtn.addEventListener("click", handleExportJson);
     dom.themeToggleBtn.addEventListener("click", toggleTheme);
@@ -2941,6 +3027,7 @@
           .filter(Boolean);
       }
       markEditDirty();
+      refreshEmptyFieldStates();
     });
 
     form.addEventListener("change", (event) => {
@@ -2950,6 +3037,7 @@
         state.editDraft.materials[Number(idxStr)][field] = target.value;
         markEditDirty();
       }
+      refreshEmptyFieldStates();
     });
 
     dom.addGoalBtn.addEventListener("click", () => {

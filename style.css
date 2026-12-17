@@ -484,6 +484,7 @@ mark {
   gap: 12px;
   box-shadow: var(--shadow-sm);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  min-height: 360px;
 }
 
 .program-card:hover {
@@ -556,6 +557,18 @@ mark {
   margin: 0;
   font-size: 13px;
   color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  max-height: 4.2em;
+  transition: max-height 0.2s ease;
+}
+
+.program-card:hover .card-summary,
+.program-card:focus-within .card-summary {
+  -webkit-line-clamp: unset;
+  max-height: 30em;
 }
 
 .snippet-box {
@@ -789,6 +802,25 @@ mark {
   font-size: 12px;
   color: var(--danger);
   min-height: 16px;
+}
+
+.is-empty-field {
+  border-color: var(--warning, #d97706) !important;
+  background: var(--warning-soft, #fff7ed) !important;
+}
+
+.chips-editor.is-empty-field {
+  border-style: dashed;
+}
+
+.json-import-dialog {
+  max-width: 760px;
+}
+
+.json-text-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  min-height: 260px;
+  white-space: pre;
 }
 
 .editable-list {
