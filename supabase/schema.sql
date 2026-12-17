@@ -41,3 +41,25 @@ create policy "Anyone can update catalogs"
   with check (true);
 
 drop policy if exists "Authenticated users can delete catalogs" on public.app_catalogs;
+
+-- Миграция JSON-каталога: добавляет новые поля программ без перезаписи
+-- уже заполненных значений.
+update public.app_catalogs
+set data = jsonb_set(
+  data,
+  '{programs}',
+  coalesce(
+    (
+      select jsonb_agg(
+        program || jsonb_build_object(
+          'program_manager', coalesce(program->>'program_manager', ''),
+          'lead_methodologist', coalesce(program->>'lead_methodologist', '')
+        )
+      )
+      from jsonb_array_elements(coalesce(data->'programs', '[]'::jsonb)) as item(program)
+    ),
+    '[]'::jsonb
+  ),
+  true
+)
+where jsonb_typeof(data->'programs') = 'array';
