@@ -20,6 +20,9 @@
   --success: #257942;
   --success-soft: #e6f4ea;
   --warning-soft: #fef3c7;
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: #b8c1d1;
+  --scrollbar-thumb-hover: #9aa7bc;
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
   --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.1);
   --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.18);
@@ -51,6 +54,9 @@
   --success: #4ade80;
   --success-soft: rgba(74, 222, 128, 0.16);
   --warning-soft: rgba(251, 191, 36, 0.16);
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: #64748b;
+  --scrollbar-thumb-hover: #7c8da4;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
   --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.55);
@@ -78,6 +84,9 @@
     --success: #4ade80;
     --success-soft: rgba(74, 222, 128, 0.16);
     --warning-soft: rgba(251, 191, 36, 0.16);
+    --scrollbar-track: transparent;
+    --scrollbar-thumb: #64748b;
+    --scrollbar-thumb-hover: #7c8da4;
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
     --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
     --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.55);
@@ -89,6 +98,33 @@
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 
 html,
