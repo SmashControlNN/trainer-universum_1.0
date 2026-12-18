@@ -115,9 +115,7 @@
       Object.keys(duration).some(
         (field) => !["total_hours", "days"].includes(field),
       ) ||
-      !["total_hours", "days"].some(
-        (field) => duration[field] !== undefined,
-      )
+      !["total_hours", "days"].some((field) => duration[field] !== undefined)
     ) {
       return "ожидаются total_hours и/или days";
     }
@@ -153,9 +151,7 @@
       };
     }
     const groupIds = new Set(
-      data.groups
-        .filter((g) => g && typeof g.id === "string")
-        .map((g) => g.id),
+      data.groups.filter((g) => g && typeof g.id === "string").map((g) => g.id),
     );
     const programIds = new Set();
     const materialIds = new Set();
@@ -321,8 +317,14 @@
       ...data,
       programs: data.programs.map((program) => ({
         ...program,
-        program_manager: typeof program.program_manager === "string" ? program.program_manager : "",
-        lead_methodologist: typeof program.lead_methodologist === "string" ? program.lead_methodologist : "",
+        program_manager:
+          typeof program.program_manager === "string"
+            ? program.program_manager
+            : "",
+        lead_methodologist:
+          typeof program.lead_methodologist === "string"
+            ? program.lead_methodologist
+            : "",
       })),
     };
   }
@@ -356,7 +358,9 @@
 
   function programFromRow(row) {
     const program = {
-      ...(row.extra && typeof row.extra === "object" && !Array.isArray(row.extra)
+      ...(row.extra &&
+      typeof row.extra === "object" &&
+      !Array.isArray(row.extra)
         ? row.extra
         : {}),
       id: row.id,
@@ -389,7 +393,9 @@
         .order("sort_order", { ascending: true }),
       state.supabase
         .from("app_catalog_programs")
-        .select("id, code, title, group_id, target_audience, duration_total_hours, duration_days, format, tags, content, materials, extra, revision, updated_at")
+        .select(
+          "id, code, title, group_id, target_audience, duration_total_hours, duration_days, format, tags, content, materials, extra, revision, updated_at",
+        )
         .eq("catalog_slug", catalogSlug)
         .order("title", { ascending: true }),
     ]);
@@ -414,7 +420,9 @@
         ? new Date(latestUpdatedAt).toISOString().slice(0, 10)
         : getTodayIsoDate(),
       groups: groups.map((group) => ({
-        ...(group.extra && typeof group.extra === "object" && !Array.isArray(group.extra)
+        ...(group.extra &&
+        typeof group.extra === "object" &&
+        !Array.isArray(group.extra)
           ? group.extra
           : {}),
         id: group.id,
@@ -425,7 +433,9 @@
     };
     const check = validateDataSchema(data);
     if (!check.valid) {
-      throw new Error(`В каталоге Supabase некорректные данные: ${check.error}`);
+      throw new Error(
+        `В каталоге Supabase некорректные данные: ${check.error}`,
+      );
     }
 
     state.groupRevisions = new Map(
@@ -473,7 +483,9 @@
       if (row) {
         const check = validateDataSchema(row.data);
         if (!check.valid) {
-          throw new Error(`В каталоге Supabase некорректные данные: ${check.error}`);
+          throw new Error(
+            `В каталоге Supabase некорректные данные: ${check.error}`,
+          );
         }
         setData(row.data, row.revision, true);
         updateEditControls();
@@ -486,11 +498,14 @@
 
       const { error: seedError } = await state.supabase
         .from("app_catalogs")
-        .upsert({
-          slug: catalogSlug,
-          title: appConfig.catalogTitle || catalogSlug,
-          data: fallback,
-        }, { onConflict: "slug", ignoreDuplicates: true });
+        .upsert(
+          {
+            slug: catalogSlug,
+            title: appConfig.catalogTitle || catalogSlug,
+            data: fallback,
+          },
+          { onConflict: "slug", ignoreDuplicates: true },
+        );
       if (seedError) throw seedError;
 
       const { data: inserted, error: reloadError } = await state.supabase
@@ -557,8 +572,8 @@
         group.order !== undefined &&
         group.order !== null &&
         Number.isInteger(Number(group.order))
-        ? Number(group.order)
-        : null,
+          ? Number(group.order)
+          : null,
       extra: getExtraFields(group, ["id", "title", "order"]),
     };
   }
@@ -581,9 +596,10 @@
       group_id: program.group_id || null,
       target_audience: program.target_audience || "",
       duration_total_hours:
-        duration.total_hours === undefined ? null : Number(duration.total_hours),
-      duration_days:
-        duration.days === undefined ? null : Number(duration.days),
+        duration.total_hours === undefined
+          ? null
+          : Number(duration.total_hours),
+      duration_days: duration.days === undefined ? null : Number(duration.days),
       format: program.format || "",
       tags: program.tags || { competencies: [], tools: [], audience_level: [] },
       content: program.content || { summary: "", goals: [], topics: [] },
@@ -617,11 +633,14 @@
         .maybeSingle();
       if (error) {
         if (error.code === "23505") {
-          throw new Error(`Запись "${id}" уже создана другим редактором. Обновите каталог.`);
+          throw new Error(
+            `Запись "${id}" уже создана другим редактором. Обновите каталог.`,
+          );
         }
         throw error;
       }
-      if (!data) throw new Error(`Supabase не вернул созданную запись "${id}".`);
+      if (!data)
+        throw new Error(`Supabase не вернул созданную запись "${id}".`);
       revisions.set(id, Number(data.revision));
       return;
     }
@@ -674,8 +693,12 @@
       throw new Error("Каталог не загружен из Supabase; сохранение отменено.");
     }
 
-    const previousGroups = new Map(state.data.groups.map((group) => [group.id, group]));
-    const nextGroups = new Map(nextData.groups.map((group) => [group.id, group]));
+    const previousGroups = new Map(
+      state.data.groups.map((group) => [group.id, group]),
+    );
+    const nextGroups = new Map(
+      nextData.groups.map((group) => [group.id, group]),
+    );
     const previousPrograms = new Map(
       state.data.programs.map((program) => [program.id, program]),
     );
@@ -739,7 +762,10 @@
           await loadCatalogFromRows(false);
           reloaded = true;
         } catch (reloadError) {
-          console.error("Не удалось обновить каталог после частичного сохранения:", reloadError);
+          console.error(
+            "Не удалось обновить каталог после частичного сохранения:",
+            reloadError,
+          );
         }
         throw new Error(
           `Сохранена часть изменений (${completedWrites} записей). ${reloaded ? "Каталог перезагружен из базы." : "Не удалось перечитать каталог; обновите страницу перед продолжением."} Проверьте импорт и повторите оставшиеся изменения. ${err.message || ""}`,
@@ -760,7 +786,10 @@
       !appConfig.supabasePublishableKey
     ) {
       setData(await loadStaticData(), null, false);
-      showToast("Supabase не настроен: каталог открыт только для чтения.", "error");
+      showToast(
+        "Supabase не настроен: каталог открыт только для чтения.",
+        "error",
+      );
       updateEditControls();
       return;
     }
@@ -827,7 +856,10 @@
     row.push(field);
     if (row.some((value) => String(value).trim() !== "")) rows.push(row);
     if (rows.length < 2) {
-      return { valid: false, error: "файл должен содержать заголовок и хотя бы одну строку" };
+      return {
+        valid: false,
+        error: "файл должен содержать заголовок и хотя бы одну строку",
+      };
     }
     return { valid: true, rows, delimiter };
   }
@@ -837,12 +869,18 @@
     if (!parsed.valid) return parsed;
     const [headerRow, ...dataRows] = parsed.rows;
     const headers = headerRow.map((header) =>
-      String(header).trim().replace(/^\uFEFF/, "").toLowerCase(),
+      String(header)
+        .trim()
+        .replace(/^\uFEFF/, "")
+        .toLowerCase(),
     );
     const required = ["id", "title"];
     for (const name of required) {
       if (!headers.includes(name)) {
-        return { valid: false, error: `отсутствует обязательный столбец "${name}"` };
+        return {
+          valid: false,
+          error: `отсутствует обязательный столбец "${name}"`,
+        };
       }
     }
 
@@ -851,23 +889,27 @@
       headers.forEach((header, index) => {
         row[header] = String(values[index] ?? "").trim();
       });
-      const totalHours = row.total_hours !== undefined && row.total_hours !== ""
-        ? Number(row.total_hours)
-        : undefined;
-      const days = row.days !== undefined && row.days !== ""
-        ? Number(row.days)
-        : undefined;
+      const totalHours =
+        row.total_hours !== undefined && row.total_hours !== ""
+          ? Number(row.total_hours)
+          : undefined;
+      const days =
+        row.days !== undefined && row.days !== ""
+          ? Number(row.days)
+          : undefined;
       const topics = splitCsvList(row.topics);
-      const materials = splitCsvList(row.material_titles).map((title, index) => ({
-        id: generateId("mat"),
-        type: splitCsvList(row.material_types)[index] || "other",
-        title,
-        storage_location: splitCsvList(row.material_locations)[index] || "",
-        url: splitCsvList(row.material_urls)[index] || "",
-        summary: splitCsvList(row.material_summaries)[index] || "",
-        key_topics: [],
-        exercises: [],
-      }));
+      const materials = splitCsvList(row.material_titles).map(
+        (title, index) => ({
+          id: generateId("mat"),
+          type: splitCsvList(row.material_types)[index] || "other",
+          title,
+          storage_location: splitCsvList(row.material_locations)[index] || "",
+          url: splitCsvList(row.material_urls)[index] || "",
+          summary: splitCsvList(row.material_summaries)[index] || "",
+          key_topics: [],
+          exercises: [],
+        }),
+      );
       const program = {
         id: row.id,
         code: row.code || "",
@@ -909,23 +951,34 @@
 
     const groupIds = new Set([
       ...(state.data.groups || []).map((group) => group.id),
-      ...incomingGroups.filter((group) => group && typeof group.id === "string").map((group) => group.id),
+      ...incomingGroups
+        .filter((group) => group && typeof group.id === "string")
+        .map((group) => group.id),
     ]);
     const ids = new Set();
     for (let i = 0; i < programs.length; i += 1) {
       const p = programs[i];
       if (!p || typeof p !== "object") {
-        return { valid: false, error: `Программа #${i + 1} имеет неверный формат` };
+        return {
+          valid: false,
+          error: `Программа #${i + 1} имеет неверный формат`,
+        };
       }
       if (!p.id || typeof p.id !== "string" || !p.id.trim()) {
         return { valid: false, error: `У программы #${i + 1} отсутствует id` };
       }
       if (!p.title || typeof p.title !== "string" || !p.title.trim()) {
-        return { valid: false, error: `У программы "${p.id}" отсутствует название` };
+        return {
+          valid: false,
+          error: `У программы "${p.id}" отсутствует название`,
+        };
       }
       for (const field of ["program_manager", "lead_methodologist"]) {
         if (p[field] !== undefined && typeof p[field] !== "string") {
-          return { valid: false, error: `У программы "${p.id}" поле ${field} должно быть строкой` };
+          return {
+            valid: false,
+            error: `У программы "${p.id}" поле ${field} должно быть строкой`,
+          };
         }
       }
       if (ids.has(p.id)) {
@@ -933,7 +986,10 @@
       }
       ids.add(p.id);
       if (p.group_id && !groupIds.has(p.group_id)) {
-        return { valid: false, error: `У программы "${p.title}" неизвестная группа "${p.group_id}"` };
+        return {
+          valid: false,
+          error: `У программы "${p.title}" неизвестная группа "${p.group_id}"`,
+        };
       }
       if (p.duration !== undefined) {
         const durationError = validateDuration(p.duration);
@@ -945,50 +1001,92 @@
         }
       }
       if (p.tags && typeof p.tags !== "object") {
-        return { valid: false, error: `У программы "${p.title}" некорректное поле tags` };
+        return {
+          valid: false,
+          error: `У программы "${p.title}" некорректное поле tags`,
+        };
       }
       if (p.tags) {
         for (const key of ["competencies", "tools", "audience_level"]) {
           if (p.tags[key] !== undefined && !Array.isArray(p.tags[key])) {
-            return { valid: false, error: `У программы "${p.title}" поле tags.${key} должно быть массивом` };
+            return {
+              valid: false,
+              error: `У программы "${p.title}" поле tags.${key} должно быть массивом`,
+            };
           }
         }
       }
       if (p.content && typeof p.content !== "object") {
-        return { valid: false, error: `У программы "${p.title}" некорректное поле content` };
+        return {
+          valid: false,
+          error: `У программы "${p.title}" некорректное поле content`,
+        };
       }
       if (p.content) {
-        if (p.content.summary !== undefined && typeof p.content.summary !== "string") {
-          return { valid: false, error: `У программы "${p.title}" поле content.summary должно быть строкой` };
+        if (
+          p.content.summary !== undefined &&
+          typeof p.content.summary !== "string"
+        ) {
+          return {
+            valid: false,
+            error: `У программы "${p.title}" поле content.summary должно быть строкой`,
+          };
         }
         if (p.content.goals !== undefined && !Array.isArray(p.content.goals)) {
-          return { valid: false, error: `У программы "${p.title}" поле content.goals должно быть массивом` };
+          return {
+            valid: false,
+            error: `У программы "${p.title}" поле content.goals должно быть массивом`,
+          };
         }
-        if (p.content.topics !== undefined && !Array.isArray(p.content.topics)) {
-          return { valid: false, error: `У программы "${p.title}" поле content.topics должно быть массивом` };
+        if (
+          p.content.topics !== undefined &&
+          !Array.isArray(p.content.topics)
+        ) {
+          return {
+            valid: false,
+            error: `У программы "${p.title}" поле content.topics должно быть массивом`,
+          };
         }
       }
       if (p.materials !== undefined) {
         if (!Array.isArray(p.materials)) {
-          return { valid: false, error: `У программы "${p.title}" поле materials должно быть массивом` };
+          return {
+            valid: false,
+            error: `У программы "${p.title}" поле materials должно быть массивом`,
+          };
         }
         for (let mIndex = 0; mIndex < p.materials.length; mIndex += 1) {
           const m = p.materials[mIndex];
           if (!m || typeof m !== "object") {
-            return { valid: false, error: `У программы "${p.title}" некорректный материал #${mIndex + 1}` };
+            return {
+              valid: false,
+              error: `У программы "${p.title}" некорректный материал #${mIndex + 1}`,
+            };
           }
           if (!m.id) m.id = generateId("mat");
           if (typeof m.id !== "string") {
-            return { valid: false, error: `У материала #${mIndex + 1} программы "${p.title}" некорректный id` };
+            return {
+              valid: false,
+              error: `У материала #${mIndex + 1} программы "${p.title}" некорректный id`,
+            };
           }
           if (!m.title || typeof m.title !== "string") {
-            return { valid: false, error: `У материала #${mIndex + 1} программы "${p.title}" отсутствует название` };
+            return {
+              valid: false,
+              error: `У материала #${mIndex + 1} программы "${p.title}" отсутствует название`,
+            };
           }
           if (m.type !== undefined && typeof m.type !== "string") {
-            return { valid: false, error: `У материала #${mIndex + 1} программы "${p.title}" некорректный тип` };
+            return {
+              valid: false,
+              error: `У материала #${mIndex + 1} программы "${p.title}" некорректный тип`,
+            };
           }
           if (m.url && !/^https?:\/\//i.test(m.url)) {
-            return { valid: false, error: `У материала #${mIndex + 1} программы "${p.title}" некорректный URL` };
+            return {
+              valid: false,
+              error: `У материала #${mIndex + 1} программы "${p.title}" некорректный URL`,
+            };
           }
         }
       }
@@ -1004,11 +1102,14 @@
       if (!group || typeof group.id !== "string") continue;
       const index = merged.groups.findIndex((item) => item.id === group.id);
       if (index === -1) merged.groups.push(deepClone(group));
-      else merged.groups[index] = { ...merged.groups[index], ...deepClone(group) };
+      else
+        merged.groups[index] = { ...merged.groups[index], ...deepClone(group) };
     }
 
     for (const incoming of incomingPrograms) {
-      const index = merged.programs.findIndex((item) => item.id === incoming.id);
+      const index = merged.programs.findIndex(
+        (item) => item.id === incoming.id,
+      );
       if (index === -1) {
         const newProgram = {
           id: incoming.id,
@@ -1019,11 +1120,16 @@
           program_manager: incoming.program_manager || "",
           lead_methodologist: incoming.lead_methodologist || "",
           format: incoming.format || "",
-          tags: incoming.tags || { competencies: [], tools: [], audience_level: [] },
+          tags: incoming.tags || {
+            competencies: [],
+            tools: [],
+            audience_level: [],
+          },
           content: incoming.content || { summary: "", goals: [], topics: [] },
           materials: incoming.materials || [],
         };
-        if (incoming.duration) newProgram.duration = deepClone(incoming.duration);
+        if (incoming.duration)
+          newProgram.duration = deepClone(incoming.duration);
         merged.programs.push(newProgram);
         continue;
       }
@@ -1040,7 +1146,10 @@
         content: incoming.content
           ? { ...(existing.content || {}), ...incoming.content }
           : existing.content,
-        materials: incoming.materials !== undefined ? incoming.materials : existing.materials,
+        materials:
+          incoming.materials !== undefined
+            ? incoming.materials
+            : existing.materials,
       };
     }
     return merged;
@@ -1048,17 +1157,55 @@
 
   function downloadCsvTemplate() {
     const headers = [
-      "id","code","title","group_id","target_audience","program_manager","lead_methodologist","total_hours","days","format",
-      "summary","goals","topics","competencies","tools","audience_level",
-      "material_titles","material_types","material_summaries","material_locations","material_urls",
+      "id",
+      "code",
+      "title",
+      "group_id",
+      "target_audience",
+      "program_manager",
+      "lead_methodologist",
+      "total_hours",
+      "days",
+      "format",
+      "summary",
+      "goals",
+      "topics",
+      "competencies",
+      "tools",
+      "audience_level",
+      "material_titles",
+      "material_types",
+      "material_summaries",
+      "material_locations",
+      "material_urls",
     ];
     const sample = [
-      "prg-example","PRG-NEW-01","Новая программа","grp-thinking","Линейный менеджмент","Иванов Иван","Петрова Анна","8","1","Очно",
-      "Краткое описание программы","Первая цель|Вторая цель","Первая тема|Вторая тема","системный анализ|коммуникация","5 Зачем|SBI","линейный менеджмент",
-      "Рабочая тетрадь","workbook","Описание материала","Google Drive / Папка","",
+      "prg-example",
+      "PRG-NEW-01",
+      "Новая программа",
+      "grp-thinking",
+      "Линейный менеджмент",
+      "Иванов Иван",
+      "Петрова Анна",
+      "8",
+      "1",
+      "Очно",
+      "Краткое описание программы",
+      "Первая цель|Вторая цель",
+      "Первая тема|Вторая тема",
+      "системный анализ|коммуникация",
+      "5 Зачем|SBI",
+      "линейный менеджмент",
+      "Рабочая тетрадь",
+      "workbook",
+      "Описание материала",
+      "Google Drive / Папка",
+      "",
     ];
     const escapeCsv = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
-    const csv = [headers, sample].map((row) => row.map(escapeCsv).join(";")).join("\r\n");
+    const csv = [headers, sample]
+      .map((row) => row.map(escapeCsv).join(";"))
+      .join("\r\n");
     const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -1079,7 +1226,8 @@
     try {
       parsed = JSON.parse(String(text).replace(/^\uFEFF/, ""));
     } catch (err) {
-      dom.jsonTextError.textContent = "Некорректный JSON: проверьте скобки, кавычки и запятые.";
+      dom.jsonTextError.textContent =
+        "Некорректный JSON: проверьте скобки, кавычки и запятые.";
       return false;
     }
     let incomingPrograms;
@@ -1092,7 +1240,8 @@
     } else if (parsed && typeof parsed === "object") {
       incomingPrograms = [parsed];
     } else {
-      dom.jsonTextError.textContent = "Ожидается объект каталога, массив программ или одна программа.";
+      dom.jsonTextError.textContent =
+        "Ожидается объект каталога, массив программ или одна программа.";
       return false;
     }
     const check = validateImportPrograms(incomingPrograms, incomingGroups);
@@ -1103,10 +1252,14 @@
     try {
       const merged = mergeImportedData(incomingPrograms, incomingGroups);
       await saveCatalogToSupabase(merged);
-      showToast(`Импортировано или обновлено программ: ${incomingPrograms.length}`, "success");
+      showToast(
+        `Импортировано или обновлено программ: ${incomingPrograms.length}`,
+        "success",
+      );
       return true;
     } catch (err) {
-      dom.jsonTextError.textContent = err.message || "Не удалось сохранить импорт.";
+      dom.jsonTextError.textContent =
+        err.message || "Не удалось сохранить импорт.";
       return false;
     }
   }
@@ -1151,7 +1304,10 @@
           } else if (parsed && typeof parsed === "object") {
             incomingPrograms = [parsed];
           } else {
-            showToast("Ошибка JSON: ожидается объект или массив описаний программ.", "error");
+            showToast(
+              "Ошибка JSON: ожидается объект или массив описаний программ.",
+              "error",
+            );
             return;
           }
         }
@@ -1169,7 +1325,10 @@
           "success",
         );
       } catch (err) {
-        showToast(`Ошибка импорта: ${err.message || "не удалось обработать файл"}`, "error");
+        showToast(
+          `Ошибка импорта: ${err.message || "не удалось обработать файл"}`,
+          "error",
+        );
       } finally {
         event.target.value = "";
       }
@@ -1215,7 +1374,9 @@
       style ? `<w:pStyle w:val="${style}"/>` : "",
       options.align ? `<w:jc w:val="${options.align}"/>` : "",
       options.bullet ? '<w:ind w:left="360" w:hanging="240"/>' : "",
-    ].filter(Boolean).join("");
+    ]
+      .filter(Boolean)
+      .join("");
     const content = options.bullet ? `•  ${text}` : text;
     return `<w:p><w:pPr>${properties}</w:pPr><w:r><w:t xml:space="preserve">${escapeWordXml(content)}</w:t></w:r></w:p>`;
   }
@@ -1227,11 +1388,15 @@
   }
 
   function wordMetadataTable(rows) {
-    const tableRows = rows.map(([label, value]) => `
+    const tableRows = rows
+      .map(
+        ([label, value]) => `
       <w:tr>
         ${wordTableCell(label, true, 2200)}
         ${wordTableCell(value || "—", false, 7160)}
-      </w:tr>`).join("");
+      </w:tr>`,
+      )
+      .join("");
     return `<w:tbl>
       <w:tblPr>
         <w:tblW w:w="9360" w:type="dxa"/>
@@ -1269,7 +1434,7 @@
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:p><w:pPr><w:pStyle w:val="Footer"/><w:jc w:val="right"/></w:pPr>
-    <w:r><w:t>Тренерский универсум  ·  </w:t></w:r>
+    <w:r><w:t>Тренерский универсам  ·  </w:t></w:r>
     <w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>
   </w:p>
 </w:ftr>`;
@@ -1284,7 +1449,9 @@
       wordParagraph("ПАСПОРТ ОБУЧАЮЩЕЙ ПРОГРАММЫ", "Eyebrow"),
       wordParagraph(program.title || "Без названия", "Title"),
       wordParagraph(
-        [program.code, getGroupTitle(program.group_id)].filter(Boolean).join("  |  "),
+        [program.code, getGroupTitle(program.group_id)]
+          .filter(Boolean)
+          .join("  |  "),
         "Subtitle",
       ),
       wordMetadataTable([
@@ -1310,7 +1477,9 @@
       paragraphs.push(wordParagraph(heading, "Heading1"));
       for (const value of values) {
         if (typeof value === "string" && value.trim()) {
-          paragraphs.push(wordParagraph(value.trim(), "Normal", { bullet: true }));
+          paragraphs.push(
+            wordParagraph(value.trim(), "Normal", { bullet: true }),
+          );
         }
       }
     };
@@ -1329,7 +1498,10 @@
         );
         if (Array.isArray(topic.keywords) && topic.keywords.length) {
           paragraphs.push(
-            wordParagraph(`Ключевые понятия: ${topic.keywords.join(", ")}`, "Muted"),
+            wordParagraph(
+              `Ключевые понятия: ${topic.keywords.join(", ")}`,
+              "Muted",
+            ),
           );
         }
       });
@@ -1345,7 +1517,8 @@
     } else {
       materials.forEach((material, index) => {
         if (!material || typeof material !== "object") return;
-        const meta = MATERIAL_TYPE_META[material.type] || MATERIAL_TYPE_META.other;
+        const meta =
+          MATERIAL_TYPE_META[material.type] || MATERIAL_TYPE_META.other;
         paragraphs.push(
           wordParagraph(
             `${String(index + 1).padStart(2, "0")}  ${material.title || "Без названия"}  ·  ${meta.label}`,
@@ -1355,7 +1528,10 @@
         if (material.summary) paragraphs.push(wordParagraph(material.summary));
         if (material.storage_location) {
           paragraphs.push(
-            wordParagraph(`Место хранения: ${material.storage_location}`, "Muted"),
+            wordParagraph(
+              `Место хранения: ${material.storage_location}`,
+              "Muted",
+            ),
           );
         }
         if (material.url && /^https?:\/\//i.test(material.url)) {
@@ -1363,12 +1539,18 @@
         }
         if (Array.isArray(material.key_topics) && material.key_topics.length) {
           paragraphs.push(
-            wordParagraph(`Ключевые темы: ${material.key_topics.join(", ")}`, "Muted"),
+            wordParagraph(
+              `Ключевые темы: ${material.key_topics.join(", ")}`,
+              "Muted",
+            ),
           );
         }
         if (Array.isArray(material.exercises) && material.exercises.length) {
           paragraphs.push(
-            wordParagraph(`Упражнения: ${material.exercises.join("; ")}`, "Muted"),
+            wordParagraph(
+              `Упражнения: ${material.exercises.join("; ")}`,
+              "Muted",
+            ),
           );
         }
       });
@@ -1437,7 +1619,9 @@
     const title = escapeWordXml(program.title || "Программа");
     const createdAt = timestamp.toISOString();
     const files = [
-      ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+      [
+        "[Content_Types].xml",
+        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
@@ -1446,27 +1630,40 @@
   <Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>
   <Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
   <Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>
-</Types>`],
-      ["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+</Types>`,
+      ],
+      [
+        "_rels/.rels",
+        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
   <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>
   <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>
-</Relationships>`],
+</Relationships>`,
+      ],
       ["word/document.xml", makeProgramDocumentXml(program)],
       ["word/styles.xml", wordStylesXml()],
       ["word/footer1.xml", makeWordFooterXml()],
-      ["word/_rels/document.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+      [
+        "word/_rels/document.xml.rels",
+        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
   <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>
-</Relationships>`],
-      ["docProps/core.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+</Relationships>`,
+      ],
+      [
+        "docProps/core.xml",
+        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-  <dc:title>${title}</dc:title><dc:creator>Тренерский универсум</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${createdAt}</dcterms:created>
-</cp:coreProperties>`],
-      ["docProps/app.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>Тренерский универсум</Application></Properties>`],
+  <dc:title>${title}</dc:title><dc:creator>Тренерский универсам</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${createdAt}</dcterms:created>
+</cp:coreProperties>`,
+      ],
+      [
+        "docProps/app.xml",
+        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>Тренерский универсам</Application></Properties>`,
+      ],
     ];
 
     const localParts = [];
@@ -1539,7 +1736,9 @@
   }
 
   function exportProgramDocx(programId) {
-    const program = (state.data.programs || []).find((item) => item.id === programId);
+    const program = (state.data.programs || []).find(
+      (item) => item.id === programId,
+    );
     if (!program) {
       showToast("Не удалось найти программу для экспорта.", "error");
       return;
@@ -1635,7 +1834,10 @@
         weight: 1.5,
         text: topics
           .map((topic) =>
-            [topic.title, ...(Array.isArray(topic.keywords) ? topic.keywords : [])]
+            [
+              topic.title,
+              ...(Array.isArray(topic.keywords) ? topic.keywords : []),
+            ]
               .filter(Boolean)
               .join(" "),
           )
@@ -1644,7 +1846,9 @@
       {
         label: "Компетенции",
         weight: 1.4,
-        text: (Array.isArray(tags.competencies) ? tags.competencies : []).join(". "),
+        text: (Array.isArray(tags.competencies) ? tags.competencies : []).join(
+          ". ",
+        ),
       },
       {
         label: "Инструменты",
@@ -1654,7 +1858,10 @@
       {
         label: "Уровень аудитории",
         weight: 1,
-        text: (Array.isArray(tags.audience_level) ? tags.audience_level : []).join(". "),
+        text: (Array.isArray(tags.audience_level)
+          ? tags.audience_level
+          : []
+        ).join(". "),
       },
       ...materials.flatMap((material) => [
         {
@@ -1674,7 +1881,9 @@
             material.storage_location,
             ...(Array.isArray(material.exercises) ? material.exercises : []),
             ...(Array.isArray(material.key_topics) ? material.key_topics : []),
-          ].filter(Boolean).join(". "),
+          ]
+            .filter(Boolean)
+            .join(". "),
         },
       ]),
     ].filter((field) => field.text);
@@ -1736,7 +1945,10 @@
     const expanded = new Set(tokens);
     for (const token of tokens) {
       for (const [key, variants] of Object.entries(SEARCH_SYNONYMS)) {
-        if (token.includes(key) || variants.some((variant) => token.includes(variant))) {
+        if (
+          token.includes(key) ||
+          variants.some((variant) => token.includes(variant))
+        ) {
           variants.forEach((variant) => expanded.add(variant));
         }
       }
@@ -1815,10 +2027,7 @@
           score,
           matchInfo: {
             snippetLabel: `Совпадение: ${[...matchedLabels].join(", ")}`,
-            snippetText: extractMatchingSnippet(
-              bestField.text,
-              matchedTokens,
-            ),
+            snippetText: extractMatchingSnippet(bestField.text, matchedTokens),
             highlightTokens: queryTokens,
           },
         };
@@ -1866,10 +2075,7 @@
 
       if (f.formats.size > 0 && !f.formats.has(program.format)) return false;
 
-      if (
-        includeTextSearch &&
-        !matchesTextSearch(program, state.searchQuery)
-      ) {
+      if (includeTextSearch && !matchesTextSearch(program, state.searchQuery)) {
         return false;
       }
 
@@ -2058,8 +2264,9 @@
 
   function highlightTextHtml(text, query, queryTokensOverride = null) {
     const raw = String(text ?? "");
-    const queryTokens =
-      queryTokensOverride || [...new Set(tokenize(query, true))];
+    const queryTokens = queryTokensOverride || [
+      ...new Set(tokenize(query, true)),
+    ];
     if (!queryTokens.length) return escapeHtml(raw);
 
     const spans = tokenizeWithOffsets(raw).filter((span) =>
@@ -2176,8 +2383,8 @@
 
     const scoreBadgeHtml =
       matchInfo && Number.isFinite(matchInfo.score)
-      ? `<span class="badge-score">${escapeHtml(matchInfo.score)}%</span>`
-      : "";
+        ? `<span class="badge-score">${escapeHtml(matchInfo.score)}%</span>`
+        : "";
 
     const snippetHtml = matchInfo
       ? `
@@ -2484,7 +2691,10 @@
       );
     } catch (err) {
       console.warn("Ошибка сохранения черновика в localStorage:", err);
-      showToast("Не удалось сохранить черновик восстановления в этом браузере.", "error");
+      showToast(
+        "Не удалось сохранить черновик восстановления в этом браузере.",
+        "error",
+      );
     }
   }
 
@@ -2532,7 +2742,10 @@
       field.title = empty ? "Поле пока не заполнено" : "";
     });
     form.querySelectorAll(".chips-editor").forEach((editor) => {
-      editor.classList.toggle("is-empty-field", !editor.querySelector(".chip-editable"));
+      editor.classList.toggle(
+        "is-empty-field",
+        !editor.querySelector(".chip-editable"),
+      );
     });
   }
 
@@ -2546,9 +2759,13 @@
     dom.editFormat.value = d.format || "";
     dom.editGroup.innerHTML = [
       `<option value="">Без группы</option>`,
-      ...((state.data && Array.isArray(state.data.groups) ? state.data.groups : []).map(
-        (group) => `<option value="${escapeHtml(group.id)}">${escapeHtml(group.title || group.id)}</option>`,
-      )),
+      ...(state.data && Array.isArray(state.data.groups)
+        ? state.data.groups
+        : []
+      ).map(
+        (group) =>
+          `<option value="${escapeHtml(group.id)}">${escapeHtml(group.title || group.id)}</option>`,
+      ),
     ].join("");
     dom.editGroup.value = d.group_id || "";
     dom.editHours.value = d.duration.total_hours ?? "";
@@ -2729,11 +2946,13 @@
       hasError = true;
     }
     if (hoursValue !== "" && (!Number.isFinite(hours) || hours <= 0)) {
-      dom.errHours.textContent = "Укажите положительное число часов или оставьте поле пустым.";
+      dom.errHours.textContent =
+        "Укажите положительное число часов или оставьте поле пустым.";
       hasError = true;
     }
     if (daysValue !== "" && (!Number.isFinite(days) || days <= 0)) {
-      dom.errDays.textContent = "Укажите положительное число дней или оставьте поле пустым.";
+      dom.errDays.textContent =
+        "Укажите положительное число дней или оставьте поле пустым.";
       hasError = true;
     }
     if (hasError) return;
@@ -2776,12 +2995,17 @@
       await saveCatalogToSupabase(nextData);
       closeEditModal(true);
       showToast(
-        existingIndex !== -1 ? "Сохранено в Supabase" : "Программа добавлена в Supabase",
+        existingIndex !== -1
+          ? "Сохранено в Универсаме"
+          : "Программа добавлена в Универсаме",
         "success",
       );
     } catch (err) {
       console.error("Не удалось сохранить программу:", err);
-      showToast(`Не удалось сохранить: ${err.message || "ошибка Supabase"}`, "error");
+      showToast(
+        `Не удалось сохранить: ${err.message || "ошибка Supabase"}`,
+        "error",
+      );
     }
   }
 
@@ -2799,7 +3023,10 @@
       showToast("Программа удалена из Supabase", "success");
     } catch (err) {
       console.error("Не удалось удалить программу:", err);
-      showToast(`Не удалось удалить: ${err.message || "ошибка Supabase"}`, "error");
+      showToast(
+        `Не удалось удалить: ${err.message || "ошибка Supabase"}`,
+        "error",
+      );
     }
   }
 
@@ -2878,13 +3105,17 @@
     dom.importJsonInput = document.getElementById("import-json-input");
     dom.importJsonLabel = document.getElementById("import-json-label");
     dom.openJsonTextBtn = document.getElementById("open-json-text-btn");
-    dom.jsonTextModalBackdrop = document.getElementById("json-text-modal-backdrop");
+    dom.jsonTextModalBackdrop = document.getElementById(
+      "json-text-modal-backdrop",
+    );
     dom.jsonTextInput = document.getElementById("json-text-input");
     dom.jsonTextError = document.getElementById("json-text-error");
     dom.jsonTextCloseBtn = document.getElementById("json-text-close-btn");
     dom.jsonTextCancelBtn = document.getElementById("json-text-cancel-btn");
     dom.jsonTextImportBtn = document.getElementById("json-text-import-btn");
-    dom.downloadCsvTemplateBtn = document.getElementById("download-csv-template-btn");
+    dom.downloadCsvTemplateBtn = document.getElementById(
+      "download-csv-template-btn",
+    );
     dom.exportJsonBtn = document.getElementById("export-json-btn");
     dom.themeToggleBtn = document.getElementById("theme-toggle-btn");
     dom.themeIcon = document.getElementById("theme-icon");
@@ -2927,7 +3158,9 @@
     dom.editCode = document.getElementById("edit-code");
     dom.editAudience = document.getElementById("edit-audience");
     dom.editProgramManager = document.getElementById("edit-program-manager");
-    dom.editLeadMethodologist = document.getElementById("edit-lead-methodologist");
+    dom.editLeadMethodologist = document.getElementById(
+      "edit-lead-methodologist",
+    );
     dom.editFormat = document.getElementById("edit-format");
     dom.editGroup = document.getElementById("edit-group");
     dom.editHours = document.getElementById("edit-hours");
@@ -3055,7 +3288,10 @@
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && !dom.editModalBackdrop.hidden) {
         closeEditModal(false);
-      } else if (event.key === "Escape" && dom.sidebar.classList.contains("open")) {
+      } else if (
+        event.key === "Escape" &&
+        dom.sidebar.classList.contains("open")
+      ) {
         closeMobileSidebar();
       }
       handleModalFocusTrap(event);
@@ -3263,7 +3499,10 @@
       console.error("Не удалось инициализировать Supabase:", err);
       setData(await loadStaticData(), null, false);
       updateEditControls();
-      showToast(`Не удалось подключиться к Supabase: ${err.message || "ошибка"}`, "error");
+      showToast(
+        `Не удалось подключиться к Supabase: ${err.message || "ошибка"}`,
+        "error",
+      );
     });
   });
 })();
